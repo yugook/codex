@@ -207,6 +207,35 @@ fn queued_message_edit_binding_for_terminal(terminal_name: TerminalName) -> KeyB
     }
 }
 
+fn is_super_v_text_paste_key(event: &KeyEvent) -> bool {
+    matches!(
+        event,
+        KeyEvent {
+            code: KeyCode::Char(c),
+            modifiers,
+            kind: KeyEventKind::Press,
+            ..
+        } if c.eq_ignore_ascii_case(&'v')
+            && modifiers.contains(KeyModifiers::SUPER)
+            && !modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+    )
+}
+
+fn should_try_super_v_text_paste_fallback(event: &KeyEvent) -> bool {
+    if !is_super_v_text_paste_key(event) {
+        return false;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        terminal_info().name == TerminalName::VsCode
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
 use crate::app_event::AppEvent;
 use crate::app_event::ConnectorsSnapshot;
 use crate::app_event::ExitMode;
@@ -3564,6 +3593,17 @@ impl ChatWidget {
     }
 
     pub(crate) fn handle_key_event(&mut self, key_event: KeyEvent) {
+        if should_try_super_v_text_paste_fallback(&key_event)
+            && let Ok(text) = clipboard_text::read_text_from_clipboard()
+            && !text.is_empty()
+        {
+            self.bottom_pane.clear_quit_shortcut_hint();
+            self.quit_shortcut_expires_at = None;
+            self.quit_shortcut_key = None;
+            self.handle_paste(text);
+            return;
+        }
+
         match key_event {
             KeyEvent {
                 code: KeyCode::Char(c),

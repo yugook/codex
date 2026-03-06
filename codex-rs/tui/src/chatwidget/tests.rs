@@ -3645,6 +3645,43 @@ fn queued_message_edit_binding_mapping_covers_special_terminals() {
     );
 }
 
+#[test]
+fn super_v_text_paste_key_accepts_cmd_v() {
+    assert!(is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('v'),
+        KeyModifiers::SUPER,
+    )));
+    assert!(is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('V'),
+        KeyModifiers::SUPER | KeyModifiers::SHIFT,
+    )));
+}
+
+#[test]
+fn super_v_text_paste_key_rejects_other_keys() {
+    assert!(!is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('v'),
+        KeyModifiers::NONE,
+    )));
+    assert!(!is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('v'),
+        KeyModifiers::CONTROL,
+    )));
+    assert!(!is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('v'),
+        KeyModifiers::SUPER | KeyModifiers::ALT,
+    )));
+    assert!(!is_super_v_text_paste_key(&KeyEvent::new(
+        KeyCode::Char('c'),
+        KeyModifiers::SUPER,
+    )));
+    assert!(!is_super_v_text_paste_key(&KeyEvent::new_with_kind(
+        KeyCode::Char('v'),
+        KeyModifiers::SUPER,
+        KeyEventKind::Release,
+    )));
+}
+
 /// Pressing Up to recall the most recent history entry and immediately queuing
 /// it while a task is running should always enqueue the same text, even when it
 /// is queued repeatedly.
